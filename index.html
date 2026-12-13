@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wicker Wingback Lounge Chair – 3D</title>
+<style>
+  :root { --ink:#1f1a14; --muted:#7a6f63; --accent:#0a58ff; --bg:#f4f1ec; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; color:var(--ink); }
+  #view { position:fixed; inset:0; }
+  .panel { position:fixed; top:20px; left:20px; width:300px; background:rgba(255,255,255,.92); backdrop-filter:blur(8px);
+           border-radius:14px; padding:18px 20px; box-shadow:0 6px 30px rgba(0,0,0,.08); }
+  h1 { font-size:18px; margin:0 0 2px; } .sub { color:var(--muted); font-size:13px; margin-bottom:14px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  td { padding:5px 0; border-bottom:1px solid #eee7de; } td:last-child { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  .btns { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  button, a.btn { border:1px solid #d9d0c4; background:#fff; border-radius:8px; padding:7px 11px; font-size:13px; cursor:pointer; color:var(--ink); text-decoration:none; }
+  button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .hint { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); color:var(--muted); font-size:12.5px; }
+  #load { position:fixed; inset:0; display:grid; place-items:center; color:var(--muted); }
+  @media (max-width:640px){ .panel{ top:auto; bottom:44px; left:10px; right:10px; width:auto; padding:12px 14px; } table{display:none} }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="load">Loading model…</div>
+<div class="panel">
+  <h1>Wicker Wingback Lounge Chair</h1>
+  <div class="sub">Model WLC-001 · all dimensions in mm</div>
+  <table>
+    <tr><td>Overall width</td><td>1000</td></tr>
+    <tr><td>Overall depth</td><td>950</td></tr>
+    <tr><td>Overall height</td><td>1050</td></tr>
+    <tr><td>Seat height</td><td>430</td></tr>
+    <tr><td>Arm height</td><td>700</td></tr>
+    <tr><td>Seat cushion</td><td>560 × 680 × 100</td></tr>
+    <tr><td>Back cushion</td><td>520 × 530 × 120</td></tr>
+    <tr><td>Back recline</td><td>15°</td></tr>
+  </table>
+  <div class="btns">
+    <button id="dims" class="on">Dimensions</button>
+    <button id="spin">Auto-rotate</button>
+    <button id="reset">Reset view</button>
+  </div>
+  <div class="btns">
+    <a class="btn" href="Wicker_Lounge_Chair.dxf" download>Production drawing (DXF)</a>
+    <a class="btn" href="chair.glb" download>3D model (GLB)</a>
+  </div>
+</div>
+<div class="hint">Drag to rotate · scroll / pinch to zoom · right-drag to pan</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const el = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+el.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf4f1ec);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.7;
+
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.01, 50);
+const HOME = new THREE.Vector3(1.9, 1.35, 2.1);
+camera.position.copy(HOME);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.5, 0); controls.enableDamping = true;
+controls.minDistance = 0.6; controls.maxDistance = 6; controls.maxPolarAngle = Math.PI * 0.49;
+
+const sun = new THREE.DirectionalLight(0xfff4e6, 2.2);
+sun.position.set(2, 3.5, 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -1.5, right: 1.5, top: 1.5, bottom: -1.5 }); sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 64), new THREE.ShadowMaterial({ opacity: 0.18 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+const dimObjs = [];
+new GLTFLoader().load("chair.glb", (g) => {
+  g.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.name.startsWith("DIM")) { dimObjs.push(o); o.material.toneMapped = false; }
+    else { o.castShadow = true; o.receiveShadow = true; }
+  });
+  scene.add(g.scene);
+  document.getElementById("load").remove();
+}, (e) => { if (e.total) document.getElementById("load").textContent = `Loading model… ${Math.round(e.loaded / e.total * 100)}%`; });
+
+const dimsBtn = document.getElementById("dims"), spinBtn = document.getElementById("spin");
+dimsBtn.onclick = () => { const on = dimsBtn.classList.toggle("on"); dimObjs.forEach((o) => (o.visible = on)); };
+spinBtn.onclick = () => { controls.autoRotate = spinBtn.classList.toggle("on"); };
+document.getElementById("reset").onclick = () => { camera.position.copy(HOME); controls.target.set(0, 0.5, 0); };
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
